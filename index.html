@@ -1538,7 +1538,7 @@ async function handleCheckoutPhoto(inputEl,statusContainerId,scanType){const fil
 window.handleCheckoutPhoto=handleCheckoutPhoto;
 function exportHistoryToExcel(){if(!globalLogsCache||globalLogsCache.length===0){alert('No data to export.');return;}const headers=['Driver','Iqama Number','Plate','Direction','Dock','Noon Employee ID','Boxes/Pallets','Seal Number','Check In Truck','Check Out','Security'];const csvLines=[headers.join(',')];globalLogsCache.forEach(r=>{let dCheckIn=parseFlexibleDate(r.checkInTime);let safeCheckInStr=!isNaN(dCheckIn.getTime())?formatEnglishDate(dCheckIn):r.checkInTime;let dCheckOut=r.checkOutTime?parseFlexibleDate(r.checkOutTime):null;let safeCheckOutStr=dCheckOut&&!isNaN(dCheckOut.getTime())?formatEnglishDate(dCheckOut):(r.checkOutTime||'Inside');const line=[r.driverName||'',r.iqamaNumber||'',r.plateNumber||'',r.direction||'',r.dockNumber||'',r.noonEmployeeId||'',r.boxCount||'0',r.sealNumber||'--',safeCheckInStr,safeCheckOutStr,r.securityName||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',');csvLines.push(line);});const csvContent=csvLines.join('\n');const blob=new Blob(["\uFEFF"+csvContent],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`movement-history-${new Date().toISOString().slice(0,10)}.csv`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}
 window.exportHistoryToExcel=exportHistoryToExcel;
-const CURRENT_APP_VERSION="10.1";
+const CURRENT_APP_VERSION="10.2";
 function checkForNewCode(){fetch(window.location.href.split('#')[0].split('?')[0]+'?cachebust='+new Date().getTime(),{cache:'no-store'}).then(r=>r.text()).then(html=>{const match=html.match(/const\s+CURRENT_APP_VERSION\s*=\s*"([^"]+)";/);if(match&&match[1]!==CURRENT_APP_VERSION){const btn=document.getElementById('updateAppBtn');if(btn)btn.style.display='flex';}}).catch(()=>{});}
 const renderHistoryWhenVisible=applyHistoryFilters;
 applyHistoryFilters=function(){if(document.getElementById('view-history').classList.contains('active-view'))renderHistoryWhenVisible();};
@@ -2296,6 +2296,7 @@ translations["Brightness"]="السطوع";
       const field=document.getElementById(id);
       if(field&&Object.prototype.hasOwnProperty.call(draft.fields,id))field.value=draft.fields[id];
     });
+    if(window.updateSealRequirement)window.updateSealRequirement();
     window.selectedDriverProfile=draft.selectedDriverProfile||null;
     temporaryCapturedImage=draft.photos&&draft.photos.truck||null;
     temporaryCapturedItemImage=draft.photos&&draft.photos.item||null;
@@ -2367,7 +2368,9 @@ translations["Brightness"]="السطوع";
     window.checkInPendingDraft=null;
     const button=document.querySelector("#entryForm .submit-btn-global");
     if(button){button.disabled=false;button.innerText=tr("Check In Truck");}
-    alert(currentLang==="ar"?"تعذر حفظ تسجيل الشاحنة. تم الاحتفاظ بالتفاصيل في النموذج؛ تحقق من الاتصال وحاول مرة أخرى.":"Truck registration could not be saved. Your details have been kept in the form; check the connection and try again.");
+    const reason=String(error&&error.message||"").trim();
+    const message=currentLang==="ar"?"تعذر حفظ تسجيل الشاحنة. تم الاحتفاظ بالتفاصيل في النموذج؛ تحقق من الاتصال وحاول مرة أخرى.":"Truck registration could not be saved. Your details have been kept in the form; check the connection and try again.";
+    alert(message+(reason?"\n\n"+reason:""));
   }
 
   document.addEventListener("DOMContentLoaded",()=>{
@@ -2946,6 +2949,31 @@ translations["Brightness"]="السطوع";
       if(logsHandlerError)throw logsHandlerError;
     };
   }
+})();
+</script>
+<script>
+(function(){
+  const form=document.getElementById("entryForm");
+  const dispatch=document.getElementById("dispatchSelect");
+  const seal=document.getElementById("sealNumber");
+  const container=document.getElementById("sealNumberContainer");
+  if(!form||!dispatch||!seal||!container)return;
+  const updateSealRequirement=function(){
+    const required=dispatch.value==="Dispatching"||dispatch.value==="Receiving";
+    seal.required=required;
+    container.style.display=required?"block":"none";
+  };
+  window.updateSealRequirement=updateSealRequirement;
+  dispatch.addEventListener("change",updateSealRequirement);
+  form.addEventListener("reset",function(){setTimeout(updateSealRequirement,0);});
+  form.addEventListener("submit",function(event){
+    if(dispatch.value==="Receiving"&&!seal.value.trim()){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      alert(currentLang==="ar"?"يرجى إدخال رقم الختم / المعاملة.":"Please enter the Seal / Transaction number.");
+    }
+  },true);
+  updateSealRequirement();
 })();
 </script>
 </body>
